@@ -1956,7 +1956,7 @@ jobs:
           echo "=== 低延迟调度调优（HZ=1000 + CFS 参数） ==="
           F=kernel/sched/fair.c
           if [ -f "$F" ]; then
-            sed -i 's/SCHED_TUNABLESCALING_LOG/SCHED_TUNABLESCALING_NONE/' "$F"
+            sed -i 's/^\(unsigned int sysctl_sched_tunable_scaling[[:space:]]*=[[:space:]]*\)SCHED_TUNABLESCALING_LOG;/\1SCHED_TUNABLESCALING_NONE;/' "$F"
             sed -i 's/\(sysctl_sched_latency[[:space:]]*=[[:space:]]*\)6000000ULL/\14000000ULL/' "$F"
             sed -i 's/\(sysctl_sched_min_granularity[[:space:]]*=[[:space:]]*\)750000ULL/\1500000ULL/' "$F"
             sed -i 's/\(sysctl_sched_wakeup_granularity[[:space:]]*=[[:space:]]*\)1000000UL/\1500000UL/' "$F"
