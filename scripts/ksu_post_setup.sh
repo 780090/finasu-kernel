@@ -49,6 +49,8 @@ apply_finasu() {
     sed -i "s/${pat}/@${BRAND}/" "$kbuild"
     # 自定义内核完整版本文案（覆盖 v<tag>-<sha>@<branch>）
     sed -i 's|^KSU_VERSION_FULL[[:space:]]*:=.*|KSU_VERSION_FULL := DEEPSEEK HARNESS@PAIMAO|' "$kbuild"
+    # 让带空格的版本串不被 shell 拆词：改成单引号包裹的双引号形式
+    sed -i "s|^ccflags-y += -DKSU_VERSION_FULL=.*|ccflags-y += -DKSU_VERSION_FULL='\"\$(KSU_VERSION_FULL)\"'|" "$kbuild"
     git -C "$KSU_DIR" update-index --skip-worktree kernel/Kbuild
   fi
 }
