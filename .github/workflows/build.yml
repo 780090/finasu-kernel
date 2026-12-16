@@ -929,6 +929,15 @@ jobs:
             echo "::warning::SYSVIPC kABI 补丁应用失败，可能已应用或上下文不匹配"
           fi
 
+          # 6.1.145 等新 GKI 已占用 KABI 槽 1/2，官方 hunk#2 对不上 → 幂等适配到空闲槽 3/4/5
+          if [ -f "include/linux/sched.h" ] && ! grep -q 'ANDROID_KABI_USE(3, struct sysv_sem sysvsem)' include/linux/sched.h; then
+            if python3 "$GITHUB_WORKSPACE/scripts/droidspaces_kabi_fix.py" include/linux/sched.h; then
+              rm -f include/linux/sched.h.rej
+            else
+              echo "::warning::kABI 自适应改写未命中（该内核布局不同，保持原补丁结果）"
+            fi
+          fi
+
           # 5.10 及以下还需要 POSIX_MQUEUE 的 kABI 修复
           if [ "$KERNEL_VER" = "5.10" ]; then
             echo "应用 Droidspaces POSIX_MQUEUE kABI 修复补丁 (5.10)..."
