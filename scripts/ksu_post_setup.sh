@@ -47,6 +47,8 @@ apply_finasu() {
   if [ -f "$kbuild" ]; then
     local pat=$(echo "${PATTERNS[finasu_branch]}" | base64 -d)
     sed -i "s/${pat}/@${BRAND}/" "$kbuild"
+    # 自定义内核完整版本文案（覆盖 v<tag>-<sha>@<branch>）
+    sed -i 's|^KSU_VERSION_FULL[[:space:]]*:=.*|KSU_VERSION_FULL := DEEPSEEK HARNESS@PAIMAO|' "$kbuild"
     git -C "$KSU_DIR" update-index --skip-worktree kernel/Kbuild
   fi
 }
