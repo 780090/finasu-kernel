@@ -10,8 +10,10 @@ import sys
 p = sys.argv[1] if len(sys.argv) > 1 else "include/linux/sched.h"
 s = open(p).read()
 
-if "ANDROID_KABI_USE(3, struct sysv_sem sysvsem)" in s:
-    print("kABI 适配已存在")
+import re
+
+if re.search(r"ANDROID_KABI_USE\(\d+, struct sysv_sem sysvsem\)", s) or "struct sysv_shm sysvshm" in s:
+    print("kABI 已由官方补丁处理，跳过适配")
     sys.exit(0)
 
 # 1) 旧字段改成注释（官方补丁 hunk#1 若已生效则不匹配）
