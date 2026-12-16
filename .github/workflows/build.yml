@@ -1962,7 +1962,7 @@ jobs:
         working-directory: ${{ env.KERNEL_ROOT }}/common
         run: |
           set -e
-          echo "=== 低延迟调度调优（HZ=1000 + CFS 参数） ==="
+          echo "=== 低延迟调度调优（CFS 参数，HZ 不改） ==="
           F=kernel/sched/fair.c
           if [ -f "$F" ]; then
             sed -i 's/^\(unsigned int sysctl_sched_tunable_scaling[[:space:]]*=[[:space:]]*\)SCHED_TUNABLESCALING_LOG;/\1SCHED_TUNABLESCALING_NONE;/' "$F"
@@ -1974,12 +1974,9 @@ jobs:
           else
             echo "::warning::未找到 kernel/sched/fair.c，跳过调度调优"
           fi
-          D=arch/arm64/configs/gki_defconfig
-          if [ -f "$D" ]; then
-            sed -i '/^CONFIG_HZ_250=y$/d;/^CONFIG_HZ_1000=y$/d' "$D"
-            echo "CONFIG_HZ_1000=y" >> "$D"
-            grep -n "^CONFIG_HZ" "$D" || true
-          fi
+          # HZ 保持内核默认 250：改为 1000 会让按 HZ=250 编译的厂商模块
+          # （tinysys_scmi / mali 等）的 jiffies 超时缩短 4 倍，导致 SCMI/GPU 超时崩溃
+          echo "HZ 保持默认（不改 gki_defconfig），只调 CFS 参数"
 
       - name: 编译内核
         id: compile_kernel
