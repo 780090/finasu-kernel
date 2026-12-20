@@ -27,7 +27,7 @@ apply_bakasu() {
 
 apply_sukisu() {
   local kbuild=""
-  for f in "$KSU_DIR/kernel/Kbuild" "$KSU_DIR/kernel/Makefile"; do
+  for f in "$KSU_DIR/kernel/kbuild-config/version.mk" "$KSU_DIR/kernel/Kbuild" "$KSU_DIR/kernel/Makefile"; do
     if [ -f "$f" ]; then kbuild="$f"; break; fi
   done
   if [ -n "$kbuild" ]; then

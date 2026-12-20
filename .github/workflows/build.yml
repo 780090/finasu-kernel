@@ -616,11 +616,10 @@ jobs:
             "SukiSU-Nova")
               echo "添加 ${{ inputs.ksu_variant }}..."
               curl -LSs "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/main/kernel/setup.sh" | bash $BRANCH
-              # 内核侧 KSU 版本来源对齐官方最新上传 Manager 构建：
-              # SukiSU-Nova 版本号 = 30000 + REPO_BRANCH 指向分支的提交数 - 4001
-              #（main 分支定义在 kernel/Kbuild，builtin 分支定义在 kernel/Makefile，
-              #  优先 GitHub API，回退本地 rev-list）。将 REPO_BRANCH 改写为官方
-              # 构建提交，保证内核 KSU 版本与拉取的管理器安装包严格一致
+              # 内核侧 KSU 版本来源对齐官方最新上传 Manager 构建。
+              # 旧布局：main 在 kernel/Kbuild、builtin 在 kernel/Makefile，版本 = 30000 + 提交数 - 4001；
+              # 新布局（unity build）：在 kernel/kbuild-config/version.mk，版本 = VERSION_BASE + 提交数 + VERSION_OFFSET。
+              # 定位含 REPO_BRANCH 的文件并改写为官方构建提交；找不到时跳过对齐，不中断构建。
               if [ -n "$KSU_COMMIT" ] && [ "$BRANCH" != "-s main" ] && [ "$BRANCH" != "-s builtin" ]; then
                 echo "SukiSU-Nova 使用自定义提交（$BRANCH），跳过管理器版本对齐"
               elif [ -n "$KSU_COMMIT" ]; then
@@ -631,20 +630,24 @@ jobs:
                   echo "::error::官方构建提交 $KSU_COMMIT 不在 KernelSU 仓库中，无法对齐版本来源"
                   exit 1
                 fi
-                if [ "$BRANCH" = "-s builtin" ]; then
-                  KSU_VERSION_SOURCE="KernelSU/kernel/Makefile"
+                KSU_VERSION_SOURCE=""
+                for CAND in KernelSU/kernel/kbuild-config/version.mk KernelSU/kernel/Makefile KernelSU/kernel/Kbuild; do
+                  if [ -f "$CAND" ] && grep -qE "^REPO_BRANCH[[:space:]]*[:?+]?=" "$CAND"; then
+                    KSU_VERSION_SOURCE="$CAND"
+                    break
+                  fi
+                done
+                if [ -n "$KSU_VERSION_SOURCE" ] \
+                  && sed -i -E "s|^(REPO_BRANCH[[:space:]]*[:?+]?=)[[:space:]]*main[[:space:]]*\$|\1 $KSU_COMMIT|" "$KSU_VERSION_SOURCE" \
+                  && grep -qE "^REPO_BRANCH[[:space:]]*[:?+]?=[[:space:]]*$KSU_COMMIT[[:space:]]*\$" "$KSU_VERSION_SOURCE"; then
+                  echo "SukiSU-Nova 版本源已对齐: $KSU_VERSION_SOURCE -> REPO_BRANCH=$KSU_COMMIT"
                 else
-                  KSU_VERSION_SOURCE="KernelSU/kernel/Kbuild"
+                  echo "::warning title=SukiSU-Nova 版本对齐已跳过::上游源码布局可能已变化，未改写 REPO_BRANCH，继续构建"
+                  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+                    echo "" >> "$GITHUB_STEP_SUMMARY"
+                    echo "> ⏭️ **SukiSU-Nova 版本对齐** 已跳过：未找到可改写的 REPO_BRANCH（上游布局变化）" >> "$GITHUB_STEP_SUMMARY"
+                  fi
                 fi
-                if ! sed -i -E "s|^(REPO_BRANCH[[:space:]]*[:?+]?=)[[:space:]]*main[[:space:]]*\$|\1 $KSU_COMMIT|" "$KSU_VERSION_SOURCE"; then
-                  echo "::error::改写 $KSU_VERSION_SOURCE 的 REPO_BRANCH 失败，无法对齐管理器版本"
-                  exit 1
-                fi
-                if ! grep -qE "^REPO_BRANCH[[:space:]]*[:?+]?=[[:space:]]*$KSU_COMMIT[[:space:]]*\$" "$KSU_VERSION_SOURCE"; then
-                  echo "::error::未能在 $KSU_VERSION_SOURCE 中对齐 REPO_BRANCH（上游结构可能已变化），无法对齐管理器版本"
-                  exit 1
-                fi
-                echo "SukiSU-Nova 内核侧版本来源已对齐官方上传构建提交 $KSU_COMMIT (KSU 版本 $((30000 + $(git -C KernelSU rev-list --count "$KSU_COMMIT") - 4001)))"
               fi
               bash "$GITHUB_WORKSPACE/scripts/ksu_post_setup.sh" KernelSU sukisu
               ;;
@@ -771,7 +774,19 @@ jobs:
             KSU_COUNT=$(git -C KernelSU rev-list --count "${{ inputs.ksu_commit }}" 2>/dev/null || echo "")
             if [ -n "$KSU_COUNT" ]; then
               case "${{ inputs.ksu_variant }}" in
-                SukiSU-Nova) KSU_VERSION=$((30000 + KSU_COUNT - 4001)) ;;
+                SukiSU-Nova)
+                  if [ -f KernelSU/kernel/kbuild-config/version.mk ]; then
+                    KSU_VB=$(awk '$1=="VERSION_BASE"{print $3}' KernelSU/kernel/kbuild-config/version.mk | head -1)
+                    KSU_VO=$(awk '$1=="VERSION_OFFSET"{print $3}' KernelSU/kernel/kbuild-config/version.mk | head -1)
+                    if [ -n "$KSU_VB" ] && [ -n "$KSU_VO" ]; then
+                      KSU_VERSION=$((KSU_VB + KSU_COUNT + KSU_VO))
+                    else
+                      KSU_VERSION=$((30000 + KSU_COUNT - 4001))
+                    fi
+                  else
+                    KSU_VERSION=$((30000 + KSU_COUNT - 4001))
+                  fi
+                  ;;
                 BakaSU) KSU_VERSION=$((30700 + KSU_COUNT)) ;;
                 FinaSU) KSU_VERSION=$((30000 + KSU_COUNT)) ;;
               esac
