@@ -13,6 +13,7 @@ on:
         type: choice
         options:
           - FinaSU
+          - SukiSU-Nova
         default: FinaSU
       build_channel:
         description: "构建管理器通道"

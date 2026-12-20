@@ -309,6 +309,7 @@ on:
         type: choice
         options:
           - FinaSU
+          - SukiSU-Nova
         default: FinaSU
 
       build_channel:
